@@ -1,0 +1,230 @@
+import React, { useMemo, useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Search, Clock, X, ShoppingCart, Flame, Download, Filter } from "lucide-react";
+
+const foods = [
+  { id: 1, category: "한식", store: "엄마손 한식", name: "제육볶음 도시락", price: 9800, sale: 6900, tag: "매콤 인기", emoji: "🍱" },
+  { id: 2, category: "한식", store: "서울 국밥", name: "돼지국밥", price: 10500, sale: 7900, tag: "든든한 한끼", emoji: "🍲" },
+  { id: 3, category: "한식", store: "김치가 맛있는 집", name: "김치찌개", price: 9000, sale: 6500, tag: "집밥 느낌", emoji: "🥘" },
+  { id: 4, category: "일식", store: "스시하루", name: "연어초밥 세트", price: 16000, sale: 11900, tag: "신선 추천", emoji: "🍣" },
+  { id: 5, category: "일식", store: "라멘야", name: "돈코츠라멘", price: 11000, sale: 8500, tag: "뜨끈한 국물", emoji: "🍜" },
+  { id: 6, category: "일식", store: "규동식당", name: "소고기 규동", price: 10000, sale: 7600, tag: "빠른 배달", emoji: "🍚" },
+  { id: 7, category: "양식", store: "파스타랩", name: "크림 파스타", price: 13500, sale: 9900, tag: "부드러운 맛", emoji: "🍝" },
+  { id: 8, category: "양식", store: "피자스팟", name: "페퍼로니 피자", price: 19900, sale: 14900, tag: "오늘 특가", emoji: "🍕" },
+  { id: 9, category: "양식", store: "스테이크박스", name: "함박스테이크", price: 14500, sale: 10900, tag: "고기 듬뿍", emoji: "🥩" },
+  { id: 10, category: "패스트푸드", store: "크리스피 치킨", name: "후라이드 치킨", price: 19000, sale: 13900, tag: "타임세일", emoji: "🍗" },
+  { id: 11, category: "패스트푸드", store: "버거킹덤", name: "더블치즈버거 세트", price: 11500, sale: 7900, tag: "충동구매 후보", emoji: "🍔" },
+  { id: 12, category: "패스트푸드", store: "프라이즈", name: "감자튀김 & 너겟", price: 8500, sale: 5900, tag: "간식 추천", emoji: "🍟" },
+];
+
+const timeSaleItems = [foods[10], foods[9], foods[3], foods[7]];
+
+function formatTime(seconds) {
+  const m = String(Math.floor(seconds / 60)).padStart(2, "0");
+  const s = String(seconds % 60).padStart(2, "0");
+  return `${m}:${s}`;
+}
+
+export default function DeliveryResearchApp() {
+  const [secondsLeft, setSecondsLeft] = useState(15 * 60);
+  const [showModal, setShowModal] = useState(true);
+  const [showMiniTimer, setShowMiniTimer] = useState(false);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("전체");
+  const [cart, setCart] = useState([]);
+  const [selectedSaleItem, setSelectedSaleItem] = useState(null);
+  const [logs, setLogs] = useState([]);
+
+  const saleItem = timeSaleItems[0];
+
+  const log = (type, detail) => {
+    setLogs((prev) => [
+      ...prev,
+      { time: new Date().toLocaleTimeString(), type, detail },
+    ]);
+  };
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setSecondsLeft((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (query.trim()) log("검색", query.trim());
+  }, [query]);
+
+  const filteredFoods = useMemo(() => {
+    return foods.filter((item) => {
+      const matchCategory = category === "전체" || item.category === category;
+      const q = query.trim().toLowerCase();
+      const matchQuery = !q || `${item.category} ${item.store} ${item.name} ${item.tag}`.toLowerCase().includes(q);
+      return matchCategory && matchQuery;
+    });
+  }, [query, category]);
+
+  const addCart = (item, source) => {
+    setCart((prev) => [...prev, { ...item, source }]);
+    log(source === "타임세일 팝업" ? "타임세일 구매" : "일반 구매", `${item.store} - ${item.name}`);
+    if (source === "타임세일 팝업") setSelectedSaleItem(item);
+    setShowModal(false);
+    setShowMiniTimer(true);
+  };
+
+  const closeSaleModal = () => {
+    setShowModal(false);
+    setShowMiniTimer(true);
+    log("팝업 취소", "사용자가 타임세일 팝업을 닫음");
+  };
+
+  const downloadLogs = () => {
+    const rows = ["time,type,detail", ...logs.map((l) => `${l.time},${l.type},${l.detail}`)].join("\n");
+    const blob = new Blob([rows], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "delivery_research_logs.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="min-h-screen bg-orange-50 text-neutral-900">
+      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-orange-100">
+        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-black tracking-tight">배달 연구앱</h1>
+            <p className="text-sm text-neutral-500">타임세일 팝업이 메뉴 선택과 충동구매에 미치는 영향 관찰</p>
+          </div>
+          <button onClick={downloadLogs} className="flex items-center gap-2 rounded-2xl px-4 py-2 bg-neutral-900 text-white shadow-sm hover:opacity-90">
+            <Download size={18} /> 로그 저장
+          </button>
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto px-4 py-6 grid lg:grid-cols-[1fr_320px] gap-6">
+        <section className="space-y-5">
+          <div className="bg-white rounded-3xl p-4 shadow-sm border border-orange-100">
+            <div className="flex items-center gap-3">
+              <div className="flex-1 relative">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400" size={20} />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="원래 먹고 싶었던 음식 검색: 예) 치킨, 라멘, 김치찌개"
+                  className="w-full rounded-2xl bg-neutral-100 pl-12 pr-4 py-3 outline-none focus:ring-2 focus:ring-orange-300"
+                />
+              </div>
+              <Filter className="text-neutral-400" />
+            </div>
+
+            <div className="mt-4 flex gap-2 flex-wrap">
+              {["전체", "한식", "일식", "양식", "패스트푸드"].map((c) => (
+                <button
+                  key={c}
+                  onClick={() => {
+                    setCategory(c);
+                    log("카테고리 선택", c);
+                  }}
+                  className={`px-4 py-2 rounded-full text-sm font-semibold ${category === c ? "bg-orange-500 text-white" : "bg-orange-100 text-orange-700"}`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            {filteredFoods.map((item) => (
+              <motion.div
+                key={item.id}
+                layout
+                className="bg-white rounded-3xl p-4 shadow-sm border border-orange-100 hover:shadow-md transition"
+              >
+                <div className="text-5xl mb-3">{item.emoji}</div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs px-2 py-1 rounded-full bg-neutral-100 text-neutral-600">{item.category}</span>
+                  <span className="text-xs text-orange-600 font-bold">{item.tag}</span>
+                </div>
+                <h3 className="mt-3 text-lg font-black">{item.name}</h3>
+                <p className="text-sm text-neutral-500">{item.store}</p>
+                <div className="mt-3 flex items-end gap-2">
+                  <span className="text-xl font-black">{item.sale.toLocaleString()}원</span>
+                  <span className="text-sm text-neutral-400 line-through">{item.price.toLocaleString()}원</span>
+                </div>
+                <button
+                  onClick={() => addCart(item, "일반 목록")}
+                  className="mt-4 w-full rounded-2xl bg-neutral-900 text-white py-3 font-bold flex items-center justify-center gap-2"
+                >
+                  <ShoppingCart size={18} /> 담기
+                </button>
+              </motion.div>
+            ))}
+          </div>
+        </section>
+
+        <aside className="space-y-4">
+          <div className="bg-white rounded-3xl p-5 shadow-sm border border-orange-100">
+            <h2 className="font-black text-lg">실험 기록</h2>
+            <p className="text-sm text-neutral-500 mt-1">팝업 취소, 검색, 구매 경로를 기록합니다.</p>
+            <div className="mt-4 max-h-72 overflow-auto space-y-2">
+              {logs.length === 0 ? <p className="text-sm text-neutral-400">아직 기록이 없습니다.</p> : logs.slice().reverse().map((l, idx) => (
+                <div key={idx} className="rounded-2xl bg-neutral-50 p-3 text-sm">
+                  <div className="font-bold">{l.type}</div>
+                  <div className="text-neutral-500">{l.time} · {l.detail}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-3xl p-5 shadow-sm border border-orange-100">
+            <h2 className="font-black text-lg">장바구니</h2>
+            <div className="mt-3 space-y-2">
+              {cart.length === 0 ? <p className="text-sm text-neutral-400">비어 있습니다.</p> : cart.map((item, idx) => (
+                <div key={idx} className="rounded-2xl bg-orange-50 p-3 text-sm">
+                  <div className="font-bold">{item.name}</div>
+                  <div className="text-neutral-500">{item.source} · {item.sale.toLocaleString()}원</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </aside>
+      </main>
+
+      <AnimatePresence>
+        {showModal && secondsLeft > 0 && (
+          <motion.div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div initial={{ scale: 0.92, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.92, y: 20 }} className="w-full max-w-md bg-white rounded-[2rem] p-6 shadow-2xl relative overflow-hidden">
+              <button onClick={closeSaleModal} className="absolute right-4 top-4 p-2 rounded-full hover:bg-neutral-100"><X size={20} /></button>
+              <div className="inline-flex items-center gap-2 bg-red-100 text-red-600 rounded-full px-3 py-1 text-sm font-black"><Flame size={16} /> AI 추천 타임세일</div>
+              <h2 className="mt-4 text-3xl font-black">15분 한정 특가</h2>
+              <p className="text-neutral-500 mt-1">지금 선택하면 할인 가격으로 구매할 수 있습니다.</p>
+              <div className="mt-5 rounded-3xl bg-orange-50 p-5 text-center">
+                <div className="text-7xl">{saleItem.emoji}</div>
+                <h3 className="mt-3 text-2xl font-black">{saleItem.name}</h3>
+                <p className="text-neutral-500">{saleItem.store}</p>
+                <div className="mt-3 flex justify-center items-end gap-2">
+                  <span className="text-3xl font-black text-red-500">{saleItem.sale.toLocaleString()}원</span>
+                  <span className="line-through text-neutral-400">{saleItem.price.toLocaleString()}원</span>
+                </div>
+              </div>
+              <div className="mt-5 flex items-center justify-between rounded-2xl bg-neutral-100 px-4 py-3">
+                <span className="flex items-center gap-2 font-bold"><Clock size={18} /> 남은 시간</span>
+                <span className="font-black text-red-500 text-xl">{formatTime(secondsLeft)}</span>
+              </div>
+              <button onClick={() => addCart(saleItem, "타임세일 팝업")} className="mt-5 w-full py-4 rounded-2xl bg-red-500 text-white font-black text-lg shadow-lg shadow-red-200">타임세일로 바로 담기</button>
+              <button onClick={closeSaleModal} className="mt-3 w-full py-3 rounded-2xl bg-neutral-100 font-bold text-neutral-600">괜찮아요, 직접 검색할게요</button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {showMiniTimer && secondsLeft > 0 && (
+        <button onClick={() => setShowModal(true)} className="fixed bottom-5 right-5 z-40 rounded-2xl bg-red-500 text-white px-4 py-3 shadow-xl flex items-center gap-2 font-black">
+          <Clock size={18} /> 타임세일 {formatTime(secondsLeft)}
+        </button>
+      )}
+    </div>
+  );
+}
